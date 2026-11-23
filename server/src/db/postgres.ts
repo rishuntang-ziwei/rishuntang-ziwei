@@ -306,6 +306,30 @@ export async function updateUserPassword(id: number, passwordHash: string): Prom
   return row ? toPublicUser(row) : undefined
 }
 
+export async function updateUserName(id: number, name: string): Promise<PublicUser | undefined> {
+  const trimmed = name.trim()
+  if (!trimmed) return undefined
+  const existing = await findUserById(id)
+  if (!existing) return undefined
+  let birthPayload = existing.birth_payload
+  if (birthPayload) {
+    try {
+      const payload = parseSavedChartPayload(birthPayload)
+      payload.name = trimmed
+      birthPayload = JSON.stringify(payload)
+    } catch {
+      // keep original birth_payload if malformed
+    }
+  }
+  await pool.query('UPDATE users SET name = $1, birth_payload = $2 WHERE id = $3', [
+    trimmed,
+    birthPayload,
+    id,
+  ])
+  const row = await findUserById(id)
+  return row ? toPublicUser(row) : undefined
+}
+
 export async function countAdmins(): Promise<number> {
   const result = await pool.query<{ count: string }>("SELECT COUNT(*)::text AS count FROM users WHERE role = 'admin'")
   return Number(result.rows[0]?.count ?? 0)

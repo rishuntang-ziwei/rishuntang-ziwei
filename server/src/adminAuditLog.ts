@@ -9,6 +9,7 @@ export type AdminAuditAction =
   | 'approve_user'
   | 'reject_user'
   | 'revoke_trusted_device'
+  | 'set_member_name'
 
 export interface AdminAuditLogInput {
   adminId: number
@@ -60,6 +61,8 @@ export function auditActionLabel(action: AdminAuditAction): string {
       return '拒絕申請'
     case 'revoke_trusted_device':
       return '撤銷信任裝置'
+    case 'set_member_name':
+      return '修改會員姓名'
     default:
       return action
   }

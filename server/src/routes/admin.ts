@@ -28,6 +28,7 @@ import {
   updateUserDailyChartLimit,
   updateUserSavedChartLimit,
   updateUserPassword,
+  updateUserName,
   updateUserRole,
   updateUserStarDraw,
   updateUserStatus,
@@ -317,6 +318,41 @@ router.post('/users/:id/reset-password', async (req, res) => {
     return
   }
   res.json({ message: '密碼已重設', user })
+})
+
+router.post('/users/:id/set-name', async (req, res) => {
+  const id = Number(req.params.id)
+  const name = String(req.body?.name ?? '').trim()
+
+  if (!Number.isFinite(id)) {
+    res.status(400).json({ error: '無效的使用者 ID' })
+    return
+  }
+  if (!name || name.length > 40) {
+    res.status(400).json({ error: '請輸入 1～40 字的姓名' })
+    return
+  }
+
+  const target = await findUserById(id)
+  if (!target) {
+    res.status(404).json({ error: '找不到使用者' })
+    return
+  }
+  if (isAdminUser(target) && !isSuperAdminUser(req.authUser!)) {
+    res.status(403).json({ error: '僅超級管理員可修改其他管理員姓名' })
+    return
+  }
+
+  const user = await updateUserName(id, name)
+  if (!user) {
+    res.status(404).json({ error: '找不到使用者' })
+    return
+  }
+  await recordAudit(req, 'set_member_name', id, name, {
+    previousName: target.name,
+    newName: name,
+  })
+  res.json({ message: '姓名已更新', user })
 })
 
 router.post('/users/:id/make-admin', requireSuperAdmin, async (req, res) => {

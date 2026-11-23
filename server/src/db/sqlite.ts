@@ -283,6 +283,26 @@ export async function updateUserPassword(id: number, passwordHash: string): Prom
   return row ? toPublicUser(row) : undefined
 }
 
+export async function updateUserName(id: number, name: string): Promise<PublicUser | undefined> {
+  const trimmed = name.trim()
+  if (!trimmed) return undefined
+  const existing = await findUserById(id)
+  if (!existing) return undefined
+  let birthPayload = existing.birth_payload
+  if (birthPayload) {
+    try {
+      const payload = parseSavedChartPayload(birthPayload)
+      payload.name = trimmed
+      birthPayload = JSON.stringify(payload)
+    } catch {
+      // keep original birth_payload if malformed
+    }
+  }
+  db.prepare('UPDATE users SET name = ?, birth_payload = ? WHERE id = ?').run(trimmed, birthPayload, id)
+  const row = await findUserById(id)
+  return row ? toPublicUser(row) : undefined
+}
+
 export async function countAdmins(): Promise<number> {
   const row = db.prepare("SELECT COUNT(*) AS count FROM users WHERE role = 'admin'").get() as { count: number }
   return row.count

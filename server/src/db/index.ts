@@ -17,6 +17,7 @@ export const updateUserStatus = (id: number, status: 'approved' | 'rejected') =>
   driver.updateUserStatus(id, status)
 export const updateUserPassword = (id: number, passwordHash: string) =>
   driver.updateUserPassword(id, passwordHash)
+export const updateUserName = (id: number, name: string) => driver.updateUserName(id, name)
 export const countAdmins = () => driver.countAdmins()
 export const updateUserRole = (id: number, role: 'user' | 'admin') => driver.updateUserRole(id, role)
 export const updateUserStarDraw = (id: number, enabled: boolean) => driver.updateUserStarDraw(id, enabled)
