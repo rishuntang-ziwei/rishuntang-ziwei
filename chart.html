@@ -2728,7 +2728,9 @@
       font-size: 14px;
     }
 
-    .chart-share-email-label input {
+    .chart-share-email-label input,
+    .chart-share-email-label textarea,
+    .chart-share-group-name-input {
       display: block;
       width: 100%;
       margin-top: 6px;
@@ -2737,6 +2739,76 @@
       font-size: 15px;
       border: 1px solid #bbb;
       border-radius: 6px;
+    }
+
+    .chart-share-mode-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .chart-share-mode-tab {
+      border: 1px solid var(--border);
+      background: var(--paper-surface);
+      color: var(--ink);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-family: inherit;
+      font-size: 13px;
+      cursor: pointer;
+    }
+
+    .chart-share-mode-tab.is-active {
+      background: var(--brand-brown-dark, #4a3228);
+      border-color: var(--brand-brown-dark, #4a3228);
+      color: #fff;
+    }
+
+    .chart-share-group-select,
+    .chart-share-manage-select {
+      width: 100%;
+      margin: 0 0 8px;
+      padding: 8px 10px;
+      font-family: inherit;
+      font-size: 15px;
+      border: 1px solid #bbb;
+      border-radius: 6px;
+      background: #fff;
+    }
+
+    .chart-share-group-meta {
+      margin: 0 0 8px;
+      font-size: 13px;
+      color: var(--ink-muted);
+      line-height: 1.45;
+    }
+
+    .chart-share-manage-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .chart-share-manage-actions button {
+      width: auto;
+      margin-top: 0;
+      padding: 7px 12px;
+      font-size: 13px;
+    }
+
+    .chart-share-toolbar-link {
+      display: inline-block;
+      margin: 0 0 8px;
+      padding: 0;
+      border: none;
+      background: none;
+      color: var(--brand-brown, #6b4226);
+      font-family: inherit;
+      font-size: 13px;
+      text-decoration: underline;
+      cursor: pointer;
     }
 
     /* 列印樣式置於最末，!important 避免被螢幕版 / RWD 覆蓋 */
@@ -3357,17 +3429,68 @@
     <div class="password-modal-card chart-share-modal-card" role="dialog" aria-modal="true" aria-labelledby="chartShareModalTitle">
       <h3 id="chartShareModalTitle">分享資料夾</h3>
       <p id="chartShareModalDesc" class="chart-share-modal-desc"></p>
-      <div id="chartShareAdminPick" hidden>
-        <input type="search" id="chartShareMemberSearch" class="chart-share-member-search" placeholder="搜尋姓名或 Email…" autocomplete="off" />
-        <div id="chartShareMemberList" class="chart-share-member-list" role="radiogroup" aria-label="選擇接收會員"></div>
+
+      <div id="chartShareSharePanel">
+        <div class="chart-share-mode-tabs" role="tablist" aria-label="分享方式">
+          <button type="button" class="chart-share-mode-tab is-active" data-share-mode="single">單一會員</button>
+          <button type="button" class="chart-share-mode-tab" data-share-mode="group">分享群組</button>
+          <button type="button" class="chart-share-mode-tab" data-share-mode="multi">多選／多 Email</button>
+        </div>
+        <button type="button" class="chart-share-toolbar-link" id="chartShareOpenManageBtn">管理分享群組…</button>
+
+        <div id="chartShareAdminPick" hidden>
+          <input type="search" id="chartShareMemberSearch" class="chart-share-member-search" placeholder="搜尋姓名或 Email…" autocomplete="off" />
+          <div id="chartShareMemberList" class="chart-share-member-list" role="group" aria-label="選擇接收會員"></div>
+        </div>
+        <div id="chartShareEmailPick" hidden>
+          <label class="chart-share-email-label" for="chartShareEmailInput">
+            <span id="chartShareEmailLabelText">對方註冊 Email（須已開通會員）</span>
+            <input id="chartShareEmailInput" type="email" inputmode="email" autocomplete="email" />
+            <textarea id="chartShareEmailMultiInput" rows="4" hidden placeholder="每行一個 Email，或用逗號分隔"></textarea>
+          </label>
+        </div>
+        <div id="chartShareGroupPick" hidden>
+          <label class="chart-share-email-label" for="chartShareGroupSelect">
+            選擇分享群組
+            <select id="chartShareGroupSelect" class="chart-share-group-select">
+              <option value="">請選擇…</option>
+            </select>
+          </label>
+          <p id="chartShareGroupMeta" class="chart-share-group-meta"></p>
+        </div>
       </div>
-      <div id="chartShareEmailPick" hidden>
-        <label class="chart-share-email-label" for="chartShareEmailInput">
-          對方註冊 Email（須已開通會員）
-          <input id="chartShareEmailInput" type="email" inputmode="email" autocomplete="email" />
+
+      <div id="chartShareManagePanel" hidden>
+        <p class="chart-share-modal-desc">建立可重複使用的接收者群組（例如班級），之後一鍵分享資料夾給整組學員。</p>
+        <div class="chart-share-manage-actions">
+          <button type="button" class="secondary" id="chartShareManageBackBtn">返回分享</button>
+          <button type="button" class="primary" id="chartShareManageNewBtn">建立新群組</button>
+          <button type="button" class="secondary" id="chartShareManageSaveBtn">儲存群組</button>
+          <button type="button" class="secondary" id="chartShareManageDeleteBtn">刪除群組</button>
+        </div>
+        <label class="chart-share-email-label" for="chartShareManageSelect">
+          現有群組
+          <select id="chartShareManageSelect" class="chart-share-manage-select">
+            <option value="">（新建）</option>
+          </select>
         </label>
+        <label class="chart-share-email-label" for="chartShareManageNameInput">
+          群組名稱
+          <input id="chartShareManageNameInput" class="chart-share-group-name-input" type="text" maxlength="40" placeholder="例如：21梯流年班" />
+        </label>
+        <div id="chartShareManageAdminMembers" hidden>
+          <input type="search" id="chartShareManageMemberSearch" class="chart-share-member-search" placeholder="搜尋姓名或 Email…" autocomplete="off" />
+          <div id="chartShareManageMemberList" class="chart-share-member-list" role="group" aria-label="群組成員"></div>
+        </div>
+        <div id="chartShareManageEmailMembers" hidden>
+          <label class="chart-share-email-label" for="chartShareManageEmails">
+            成員 Email（每行一個，須已開通會員）
+            <textarea id="chartShareManageEmails" rows="5" placeholder="student1@example.com"></textarea>
+          </label>
+        </div>
       </div>
-      <div class="password-modal-actions">
+
+      <div class="password-modal-actions" id="chartShareModalActions">
         <button type="button" class="secondary" id="chartShareModalCancel">取消</button>
         <button type="button" class="primary" id="chartShareModalConfirm">確認分享</button>
       </div>
@@ -4571,6 +4694,15 @@
 
     let pendingShareGroup = null
     let chartShareRecipientCache = []
+    let chartShareRecipientGroupsCache = []
+    let chartShareMode = 'single' // single | group | multi
+    let chartSharePanel = 'share' // share | manage
+    let chartShareManageSelectedIds = new Set()
+
+    function isChartShareAdmin() {
+      const member = window.ZiweiMember && window.ZiweiMember.currentUser
+      return Boolean(member && member.role === 'admin')
+    }
 
     function closeChartShareModal() {
       const modal = document.getElementById('chartShareModal')
@@ -4580,6 +4712,10 @@
       }
       pendingShareGroup = null
       chartShareRecipientCache = []
+      chartShareRecipientGroupsCache = []
+      chartShareMode = 'single'
+      chartSharePanel = 'share'
+      chartShareManageSelectedIds = new Set()
     }
 
     function shareRecipientStatusLabel(user) {
@@ -4599,10 +4735,17 @@
       })
     }
 
-    function renderChartShareMemberList(query) {
-      const listEl = document.getElementById('chartShareMemberList')
+    function parseEmailList(raw) {
+      return String(raw || '')
+        .split(/[\n,;，；]+/)
+        .map(function (part) { return part.trim().toLowerCase() })
+        .filter(Boolean)
+    }
+
+    function renderMemberPickerList(listEl, query, multi, selectedIds, inputName) {
       if (!listEl) return
       const q = String(query || '').trim().toLowerCase()
+      const selected = selectedIds || new Set()
       const rows = chartShareRecipientCache.filter(function (u) {
         if (!q) return true
         return (
@@ -4616,11 +4759,15 @@
           '</div>'
         return
       }
+      const type = multi ? 'checkbox' : 'radio'
+      const name = inputName || (multi ? 'chartShareRecipientMulti' : 'chartShareRecipient')
       listEl.innerHTML = rows
         .map(function (u) {
+          const checked = multi && selected.has(Number(u.id)) ? ' checked' : ''
           return (
             '<label class="chart-share-member-row">' +
-            '<input type="radio" name="chartShareRecipient" value="' + escapeHtml(String(u.id)) + '" />' +
+            '<input type="' + type + '" name="' + name + '" value="' +
+              escapeHtml(String(u.id)) + '"' + checked + ' />' +
             '<span class="chart-share-member-main">' +
             '<span class="chart-share-member-name">' + escapeHtml(u.name || '—') + '</span>' +
             '<span class="chart-share-member-email">' + escapeHtml(u.email || '') + '</span>' +
@@ -4632,34 +4779,279 @@
         .join('')
     }
 
-    async function openChartShareModal(group, isAdmin) {
-      pendingShareGroup = group
-      const modal = document.getElementById('chartShareModal')
-      const desc = document.getElementById('chartShareModalDesc')
+    function renderChartShareMemberList(query) {
+      renderMemberPickerList(
+        document.getElementById('chartShareMemberList'),
+        query,
+        chartShareMode === 'multi',
+        null,
+        chartShareMode === 'multi' ? 'chartShareRecipientMulti' : 'chartShareRecipient',
+      )
+    }
+
+    function renderChartShareManageMemberList(query) {
+      renderMemberPickerList(
+        document.getElementById('chartShareManageMemberList'),
+        query,
+        true,
+        chartShareManageSelectedIds,
+        'chartShareManageMember',
+      )
+    }
+
+    async function ensureShareRecipientUsersLoaded() {
+      if (!isChartShareAdmin()) return
+      if (chartShareRecipientCache.length) return
+      const data = await window.ZiweiAuth.api('/api/admin/users')
+      chartShareRecipientCache = filterShareRecipientUsers(data.users)
+    }
+
+    async function loadShareRecipientGroupsCache() {
+      const data = await window.ZiweiAuth.api('/api/charts/recipient-groups')
+      chartShareRecipientGroupsCache = data.groups || []
+      return chartShareRecipientGroupsCache
+    }
+
+    function fillShareGroupSelect(selectEl, selectedId) {
+      if (!selectEl) return
+      const options = ['<option value="">請選擇…</option>']
+      chartShareRecipientGroupsCache.forEach(function (g) {
+        const selected = String(g.id) === String(selectedId || '') ? ' selected' : ''
+        options.push(
+          '<option value="' + escapeHtml(String(g.id)) + '"' + selected + '>' +
+            escapeHtml(g.name) + '（' + g.memberCount + ' 人）</option>',
+        )
+      })
+      selectEl.innerHTML = options.join('')
+    }
+
+    function updateChartShareGroupMeta() {
+      const meta = document.getElementById('chartShareGroupMeta')
+      const select = document.getElementById('chartShareGroupSelect')
+      if (!meta || !select) return
+      const group = chartShareRecipientGroupsCache.find(function (g) {
+        return String(g.id) === String(select.value)
+      })
+      if (!group) {
+        meta.textContent = chartShareRecipientGroupsCache.length
+          ? '請選擇要接收此資料夾的分享群組。'
+          : '尚無分享群組，請先按「管理分享群組」建立。'
+        return
+      }
+      meta.textContent = '將分享給「' + group.name + '」共 ' + group.memberCount + ' 位學員。'
+    }
+
+    function setChartShareMode(mode) {
+      chartShareMode = mode === 'group' || mode === 'multi' ? mode : 'single'
+      document.querySelectorAll('[data-share-mode]').forEach(function (btn) {
+        btn.classList.toggle('is-active', btn.getAttribute('data-share-mode') === chartShareMode)
+      })
+      applyChartShareModeVisibility()
+    }
+
+    function applyChartShareModeVisibility() {
+      const isAdmin = isChartShareAdmin()
       const adminPick = document.getElementById('chartShareAdminPick')
       const emailPick = document.getElementById('chartShareEmailPick')
+      const groupPick = document.getElementById('chartShareGroupPick')
+      const emailInput = document.getElementById('chartShareEmailInput')
+      const emailMulti = document.getElementById('chartShareEmailMultiInput')
+      const emailLabel = document.getElementById('chartShareEmailLabelText')
+      const search = document.getElementById('chartShareMemberSearch')
+
+      if (groupPick) groupPick.hidden = chartShareMode !== 'group'
+      if (chartShareMode === 'group') {
+        if (adminPick) adminPick.hidden = true
+        if (emailPick) emailPick.hidden = true
+        updateChartShareGroupMeta()
+        return
+      }
+
+      if (adminPick) adminPick.hidden = !isAdmin
+      if (emailPick) emailPick.hidden = !!isAdmin
+      if (isAdmin) {
+        if (search) search.value = search.value
+        renderChartShareMemberList(search ? search.value : '')
+      } else {
+        const multi = chartShareMode === 'multi'
+        if (emailInput) emailInput.hidden = multi
+        if (emailMulti) emailMulti.hidden = !multi
+        if (emailLabel) {
+          emailLabel.textContent = multi
+            ? '對方註冊 Email（每行一個，或逗號分隔；須已開通）'
+            : '對方註冊 Email（須已開通會員）'
+        }
+      }
+    }
+
+    function showChartSharePanel(panel) {
+      chartSharePanel = panel === 'manage' ? 'manage' : 'share'
+      const sharePanel = document.getElementById('chartShareSharePanel')
+      const managePanel = document.getElementById('chartShareManagePanel')
+      const confirmBtn = document.getElementById('chartShareModalConfirm')
+      const title = document.getElementById('chartShareModalTitle')
+      if (sharePanel) sharePanel.hidden = chartSharePanel !== 'share'
+      if (managePanel) managePanel.hidden = chartSharePanel !== 'manage'
+      if (confirmBtn) confirmBtn.hidden = chartSharePanel !== 'share'
+      if (title) title.textContent = chartSharePanel === 'manage' ? '管理分享群組' : '分享資料夾'
+    }
+
+    async function openChartShareManagePanel() {
+      showChartSharePanel('manage')
+      const isAdmin = isChartShareAdmin()
+      const adminMembers = document.getElementById('chartShareManageAdminMembers')
+      const emailMembers = document.getElementById('chartShareManageEmailMembers')
+      if (adminMembers) adminMembers.hidden = !isAdmin
+      if (emailMembers) emailMembers.hidden = !!isAdmin
+      try {
+        await loadShareRecipientGroupsCache()
+        if (isAdmin) await ensureShareRecipientUsersLoaded()
+      } catch (err) {
+        alert(err.message || '無法載入分享群組')
+        return
+      }
+      const manageSelect = document.getElementById('chartShareManageSelect')
+      if (manageSelect) {
+        const options = ['<option value="">（新建）</option>']
+        chartShareRecipientGroupsCache.forEach(function (g) {
+          options.push(
+            '<option value="' + escapeHtml(String(g.id)) + '">' +
+              escapeHtml(g.name) + '（' + g.memberCount + ' 人）</option>',
+          )
+        })
+        manageSelect.innerHTML = options.join('')
+      }
+      await loadChartShareManageEditor('')
+    }
+
+    async function loadChartShareManageEditor(groupId) {
+      const nameInput = document.getElementById('chartShareManageNameInput')
+      const emails = document.getElementById('chartShareManageEmails')
+      const search = document.getElementById('chartShareManageMemberSearch')
+      chartShareManageSelectedIds = new Set()
+      if (search) search.value = ''
+      if (!groupId) {
+        if (nameInput) nameInput.value = ''
+        if (emails) emails.value = ''
+        if (isChartShareAdmin()) renderChartShareManageMemberList('')
+        return
+      }
+      try {
+        const data = await window.ZiweiAuth.api('/api/charts/recipient-groups/' + groupId)
+        const group = data.group
+        if (nameInput) nameInput.value = group.name || ''
+        if (isChartShareAdmin()) {
+          ;(group.members || []).forEach(function (m) {
+            chartShareManageSelectedIds.add(Number(m.userId))
+          })
+          renderChartShareManageMemberList('')
+        } else if (emails) {
+          emails.value = (group.members || []).map(function (m) { return m.email }).join('\n')
+        }
+      } catch (err) {
+        alert(err.message || '無法載入群組')
+      }
+    }
+
+    async function saveChartShareManageGroup() {
+      const manageSelect = document.getElementById('chartShareManageSelect')
+      const nameInput = document.getElementById('chartShareManageNameInput')
+      const name = nameInput ? String(nameInput.value || '').trim() : ''
+      if (!name) {
+        alert('請輸入群組名稱')
+        return
+      }
+      const body = { name: name }
+      if (isChartShareAdmin()) {
+        const boxes = document.querySelectorAll('#chartShareManageMemberList input[name="chartShareManageMember"]:checked')
+        body.memberUserIds = Array.from(boxes).map(function (el) { return Number(el.value) })
+      } else {
+        const emails = document.getElementById('chartShareManageEmails')
+        body.memberEmails = parseEmailList(emails ? emails.value : '')
+      }
+      const editingId = manageSelect ? String(manageSelect.value || '') : ''
+      try {
+        if (editingId) {
+          await window.ZiweiAuth.api('/api/charts/recipient-groups/' + editingId, {
+            method: 'PATCH',
+            body: JSON.stringify(body),
+          })
+          alert('已更新分享群組')
+        } else {
+          const created = await window.ZiweiAuth.api('/api/charts/recipient-groups', {
+            method: 'POST',
+            body: JSON.stringify(body),
+          })
+          alert('已建立分享群組')
+          await loadShareRecipientGroupsCache()
+          fillShareGroupSelect(document.getElementById('chartShareGroupSelect'), created.group && created.group.id)
+          if (manageSelect && created.group) manageSelect.value = String(created.group.id)
+        }
+        await loadShareRecipientGroupsCache()
+        await openChartShareManagePanel()
+        if (manageSelect && editingId) manageSelect.value = editingId
+        await loadChartShareManageEditor(manageSelect ? manageSelect.value : '')
+      } catch (err) {
+        alert(err.message || '儲存分享群組失敗')
+      }
+    }
+
+    async function deleteChartShareManageGroup() {
+      const manageSelect = document.getElementById('chartShareManageSelect')
+      const editingId = manageSelect ? String(manageSelect.value || '') : ''
+      if (!editingId) {
+        alert('請先選擇要刪除的群組')
+        return
+      }
+      if (!confirm('確定刪除此分享群組？不會刪除已分享出去的命盤。')) return
+      try {
+        await window.ZiweiAuth.api('/api/charts/recipient-groups/' + editingId, { method: 'DELETE' })
+        alert('已刪除分享群組')
+        await openChartShareManagePanel()
+        fillShareGroupSelect(document.getElementById('chartShareGroupSelect'), '')
+        updateChartShareGroupMeta()
+      } catch (err) {
+        alert(err.message || '刪除失敗')
+      }
+    }
+
+    async function openChartShareModal(group, isAdmin) {
+      pendingShareGroup = group
+      chartShareMode = 'single'
+      chartSharePanel = 'share'
+      const modal = document.getElementById('chartShareModal')
+      const desc = document.getElementById('chartShareModalDesc')
       const search = document.getElementById('chartShareMemberSearch')
       const emailInput = document.getElementById('chartShareEmailInput')
+      const emailMulti = document.getElementById('chartShareEmailMultiInput')
       if (!modal || !desc) return
 
       desc.textContent =
         '資料夾「' + group.name + '」共 ' + group.chartCount + ' 筆命盤。' +
-        '對方會在自己的帳號收到一份複本，你這邊的資料不變。'
+        '可分享給單一會員、多位會員，或你建立的分享群組；對方會收到唯讀複本。'
 
-      if (adminPick) adminPick.hidden = !isAdmin
-      if (emailPick) emailPick.hidden = !!isAdmin
       if (search) search.value = ''
       if (emailInput) emailInput.value = ''
+      if (emailMulti) emailMulti.value = ''
 
+      showChartSharePanel('share')
+      setChartShareMode('single')
       modal.hidden = false
       modal.setAttribute('aria-hidden', 'false')
+
+      try {
+        await loadShareRecipientGroupsCache()
+        fillShareGroupSelect(document.getElementById('chartShareGroupSelect'), '')
+        updateChartShareGroupMeta()
+      } catch (err) {
+        chartShareRecipientGroupsCache = []
+      }
 
       if (isAdmin) {
         const listEl = document.getElementById('chartShareMemberList')
         if (listEl) listEl.innerHTML = '<div class="chart-share-empty">載入會員名單中…</div>'
         try {
-          const data = await window.ZiweiAuth.api('/api/admin/users')
-          chartShareRecipientCache = filterShareRecipientUsers(data.users)
+          await ensureShareRecipientUsersLoaded()
           renderChartShareMemberList('')
         } catch (err) {
           if (listEl) {
@@ -4671,19 +5063,60 @@
     }
 
     async function submitChartShareModal() {
-      if (!pendingShareGroup) return
+      if (!pendingShareGroup || chartSharePanel !== 'share') return
       const group = pendingShareGroup
-      const member = window.ZiweiMember && window.ZiweiMember.currentUser
-      const isAdmin = member && member.role === 'admin'
+      const isAdmin = isChartShareAdmin()
       const body = {}
+      let confirmLabel = '對方'
 
-      if (isAdmin) {
+      if (chartShareMode === 'group') {
+        const select = document.getElementById('chartShareGroupSelect')
+        const groupId = select ? Number(select.value) : 0
+        if (!groupId) {
+          alert('請選擇分享群組')
+          return
+        }
+        const picked = chartShareRecipientGroupsCache.find(function (g) {
+          return Number(g.id) === groupId
+        })
+        if (!picked || !picked.memberCount) {
+          alert('此分享群組沒有成員，請先到「管理分享群組」加入學員')
+          return
+        }
+        body.recipientGroupId = groupId
+        confirmLabel = '分享群組「' + picked.name + '」（' + picked.memberCount + ' 人）'
+      } else if (chartShareMode === 'multi') {
+        if (isAdmin) {
+          const boxes = document.querySelectorAll('#chartShareMemberList input[type="checkbox"]:checked')
+          const ids = Array.from(boxes).map(function (el) { return Number(el.value) })
+          if (!ids.length) {
+            alert('請至少勾選一位接收會員')
+            return
+          }
+          body.recipientUserIds = ids
+          confirmLabel = ids.length + ' 位會員'
+        } else {
+          const emailMulti = document.getElementById('chartShareEmailMultiInput')
+          const emails = parseEmailList(emailMulti ? emailMulti.value : '')
+          if (!emails.length) {
+            alert('請輸入至少一個 Email')
+            return
+          }
+          body.recipientEmails = emails
+          confirmLabel = emails.length + ' 位 Email'
+        }
+      } else if (isAdmin) {
         const picked = document.querySelector('input[name="chartShareRecipient"]:checked')
         if (!picked) {
           alert('請勾選一位接收會員')
           return
         }
         body.recipientUserId = Number(picked.value)
+        confirmLabel = (
+          chartShareRecipientCache.find(function (u) {
+            return String(u.id) === String(body.recipientUserId)
+          }) || {}
+        ).name || '對方'
       } else {
         const emailInput = document.getElementById('chartShareEmailInput')
         const email = emailInput ? String(emailInput.value || '').trim().toLowerCase() : ''
@@ -4692,15 +5125,13 @@
           return
         }
         body.recipientEmail = email
+        confirmLabel = email
       }
 
-      const recipientName = isAdmin
-        ? (chartShareRecipientCache.find(function (u) { return String(u.id) === String(body.recipientUserId) }) || {}).name
-        : body.recipientEmail
       if (
         !confirm(
           '確定將資料夾「' + group.name + '」分享給 ' +
-            (recipientName || '對方') +
+            confirmLabel +
             '？\n學員端為唯讀，需自行按「同步到最新」取得你的更新。',
         )
       ) {
@@ -4714,13 +5145,19 @@
           method: 'POST',
           body: JSON.stringify(body),
         })
+        const failed = data.failed || []
         const targetName =
           data.targetGroup && data.targetGroup.name ? data.targetGroup.name : data.targetGroupName
+        let extra = ''
+        if (failed.length) {
+          extra = '\n失敗：' + failed.map(function (item) {
+            return (item.name || ('#' + item.userId)) + '（' + item.error + '）'
+          }).join('、')
+        } else if (targetName) {
+          extra = '\n學員資料夾：「' + targetName + '」'
+        }
         closeChartShareModal()
-        alert(
-          (data.message || '分享完成') +
-            (targetName ? '\n學員資料夾：「' + targetName + '」' : ''),
-        )
+        alert((data.message || '分享完成') + extra)
       } catch (err) {
         alert(err.message || '分享資料夾失敗')
       } finally {
@@ -4746,9 +5183,7 @@
         alert('此資料夾沒有命盤可分享')
         return
       }
-      const member = window.ZiweiMember && window.ZiweiMember.currentUser
-      const isAdmin = member && member.role === 'admin'
-      await openChartShareModal(group, isAdmin)
+      await openChartShareModal(group, isChartShareAdmin())
     }
 
     function formatBirthDateTimeFromPayload(payload) {
@@ -5862,6 +6297,47 @@
     document.getElementById('chartShareModal')?.addEventListener('click', function (e) {
       if (e.target === e.currentTarget) closeChartShareModal()
     })
+    document.querySelectorAll('[data-share-mode]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        setChartShareMode(btn.getAttribute('data-share-mode'))
+      })
+    })
+    document.getElementById('chartShareOpenManageBtn')?.addEventListener('click', function () {
+      openChartShareManagePanel()
+    })
+    document.getElementById('chartShareManageBackBtn')?.addEventListener('click', function () {
+      showChartSharePanel('share')
+      fillShareGroupSelect(document.getElementById('chartShareGroupSelect'), document.getElementById('chartShareGroupSelect')?.value)
+      updateChartShareGroupMeta()
+      applyChartShareModeVisibility()
+    })
+    document.getElementById('chartShareManageNewBtn')?.addEventListener('click', function () {
+      const manageSelect = document.getElementById('chartShareManageSelect')
+      if (manageSelect) manageSelect.value = ''
+      loadChartShareManageEditor('')
+    })
+    document.getElementById('chartShareManageSaveBtn')?.addEventListener('click', function () {
+      saveChartShareManageGroup()
+    })
+    document.getElementById('chartShareManageDeleteBtn')?.addEventListener('click', function () {
+      deleteChartShareManageGroup()
+    })
+    document.getElementById('chartShareManageSelect')?.addEventListener('change', function (e) {
+      loadChartShareManageEditor(e.target.value)
+    })
+    document.getElementById('chartShareManageMemberSearch')?.addEventListener('input', function (e) {
+      const boxes = document.querySelectorAll('#chartShareManageMemberList input[type="checkbox"]')
+      chartShareManageSelectedIds = new Set(
+        Array.from(boxes).filter(function (el) { return el.checked }).map(function (el) { return Number(el.value) }),
+      )
+      renderChartShareManageMemberList(e.target.value)
+    })
+    document.getElementById('chartShareManageMemberList')?.addEventListener('change', function (e) {
+      if (!e.target || e.target.name !== 'chartShareManageMember') return
+      if (e.target.checked) chartShareManageSelectedIds.add(Number(e.target.value))
+      else chartShareManageSelectedIds.delete(Number(e.target.value))
+    })
+    document.getElementById('chartShareGroupSelect')?.addEventListener('change', updateChartShareGroupMeta)
 
     document.querySelectorAll('input[name="calendar"]').forEach(el => {
       el.addEventListener('change', () => {

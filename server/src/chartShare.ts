@@ -212,6 +212,62 @@ export async function syncChartGroupShareForRecipient(
   return syncChartGroupShare(shareId)
 }
 
+const MAX_SHARE_RECIPIENTS = 50
+
+export interface ShareChartGroupBatchResult {
+  succeeded: ShareChartGroupResult[]
+  failed: { userId: number; name?: string; error: string }[]
+}
+
+export async function shareChartGroupToMany(
+  fromUser: Pick<PublicUser, 'id' | 'name'>,
+  groupId: number,
+  toUserIds: number[],
+): Promise<ShareChartGroupBatchResult> {
+  const uniqueIds = Array.from(
+    new Set(
+      toUserIds
+        .map((id) => Number(id))
+        .filter((id) => Number.isFinite(id) && id > 0 && id !== fromUser.id),
+    ),
+  )
+  if (!uniqueIds.length) {
+    throw new ShareChartGroupError('請至少選擇一位接收者', 400)
+  }
+  if (uniqueIds.length > MAX_SHARE_RECIPIENTS) {
+    throw new ShareChartGroupError(`一次最多分享給 ${MAX_SHARE_RECIPIENTS} 位`, 400)
+  }
+
+  // Validate source folder once up front
+  const sourceGroup = await findChartGroupForUser(groupId, fromUser.id)
+  if (!sourceGroup) {
+    throw new ShareChartGroupError('找不到資料夾', 404)
+  }
+  const charts = await listSavedChartsByUser(fromUser.id, undefined, groupId)
+  if (!charts.length) {
+    throw new ShareChartGroupError('此資料夾沒有命盤可分享', 400)
+  }
+
+  const succeeded: ShareChartGroupResult[] = []
+  const failed: ShareChartGroupBatchResult['failed'] = []
+
+  for (const toUserId of uniqueIds) {
+    const recipient = await findUserById(toUserId)
+    try {
+      const result = await shareChartGroupToUser(fromUser, groupId, toUserId)
+      succeeded.push(result)
+    } catch (err) {
+      failed.push({
+        userId: toUserId,
+        name: recipient?.name,
+        error: err instanceof Error ? err.message : '分享失敗',
+      })
+    }
+  }
+
+  return { succeeded, failed }
+}
+
 export class ShareChartGroupError extends Error {
   status: number
   constructor(message: string, status: number) {

@@ -12,6 +12,8 @@ import type {
   SavedChartPayload,
   SavedChartRow,
   SavedChartSummary,
+  ShareRecipientGroupDetail,
+  ShareRecipientGroupSummary,
   UserRow,
   PaymentOrderRow,
 } from '../types.js'
@@ -124,6 +126,24 @@ export async function initDb() {
   if (!shareTableCols.some((col) => col.name === 'last_synced_at')) {
     db.exec(`ALTER TABLE chart_group_shares ADD COLUMN last_synced_at TEXT`)
   }
+
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS share_recipient_groups (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      owner_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      name TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE(owner_user_id, name)
+    );
+    CREATE INDEX IF NOT EXISTS idx_share_recipient_groups_owner ON share_recipient_groups(owner_user_id);
+    CREATE TABLE IF NOT EXISTS share_recipient_group_members (
+      group_id INTEGER NOT NULL REFERENCES share_recipient_groups(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      PRIMARY KEY (group_id, user_id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_share_recipient_group_members_user ON share_recipient_group_members(user_id);
+  `)
 
   if (!userColumns.some((col) => col.name === 'membership_plan')) {
     db.exec(`ALTER TABLE users ADD COLUMN membership_plan TEXT`)
@@ -1067,6 +1087,162 @@ export async function deleteMirroredChartsByShareNotInSources(
     removed += Number(r.changes)
   }
   return removed
+}
+
+function mapShareRecipientGroupSummary(row: Record<string, unknown>): ShareRecipientGroupSummary {
+  return {
+    id: Number(row.id),
+    name: String(row.name),
+    memberCount: Number(row.member_count ?? 0),
+    createdAt: String(row.created_at),
+    updatedAt: String(row.updated_at),
+  }
+}
+
+export async function listShareRecipientGroups(ownerUserId: number): Promise<ShareRecipientGroupSummary[]> {
+  const rows = db
+    .prepare(
+      `SELECT g.id, g.name, g.created_at, g.updated_at,
+              COALESCE(COUNT(m.user_id), 0) AS member_count
+       FROM share_recipient_groups g
+       LEFT JOIN share_recipient_group_members m ON m.group_id = g.id
+       WHERE g.owner_user_id = ?
+       GROUP BY g.id
+       ORDER BY g.updated_at DESC, g.id DESC`,
+    )
+    .all(ownerUserId) as Record<string, unknown>[]
+  return rows.map((row) => mapShareRecipientGroupSummary(row))
+}
+
+export async function findShareRecipientGroupForOwner(
+  groupId: number,
+  ownerUserId: number,
+): Promise<ShareRecipientGroupDetail | undefined> {
+  const row = db
+    .prepare(
+      `SELECT g.id, g.name, g.created_at, g.updated_at,
+              COALESCE(COUNT(m.user_id), 0) AS member_count
+       FROM share_recipient_groups g
+       LEFT JOIN share_recipient_group_members m ON m.group_id = g.id
+       WHERE g.id = ? AND g.owner_user_id = ?
+       GROUP BY g.id`,
+    )
+    .get(groupId, ownerUserId) as Record<string, unknown> | undefined
+  if (!row) return undefined
+  const members = db
+    .prepare(
+      `SELECT u.id AS user_id, u.name, u.email
+       FROM share_recipient_group_members m
+       JOIN users u ON u.id = m.user_id
+       WHERE m.group_id = ?
+       ORDER BY u.name ASC, u.id ASC`,
+    )
+    .all(groupId) as Record<string, unknown>[]
+  return {
+    ...mapShareRecipientGroupSummary(row),
+    members: members.map((m) => ({
+      userId: Number(m.user_id),
+      name: String(m.name),
+      email: String(m.email),
+    })),
+  }
+}
+
+export async function createShareRecipientGroup(
+  ownerUserId: number,
+  name: string,
+  memberUserIds: number[],
+): Promise<ShareRecipientGroupDetail> {
+  const result = db
+    .prepare(`INSERT INTO share_recipient_groups (owner_user_id, name) VALUES (?, ?)`)
+    .run(ownerUserId, name)
+  const groupId = Number(result.lastInsertRowid)
+  const uniqueIds = Array.from(
+    new Set(
+      memberUserIds
+        .map((id) => Number(id))
+        .filter((id) => Number.isFinite(id) && id > 0 && id !== ownerUserId),
+    ),
+  )
+  const insertMember = db.prepare(
+    `INSERT OR IGNORE INTO share_recipient_group_members (group_id, user_id) VALUES (?, ?)`,
+  )
+  for (const userId of uniqueIds) {
+    insertMember.run(groupId, userId)
+  }
+  const created = await findShareRecipientGroupForOwner(groupId, ownerUserId)
+  if (!created) throw new Error('建立分享群組失敗')
+  return created
+}
+
+export async function renameShareRecipientGroup(
+  groupId: number,
+  ownerUserId: number,
+  name: string,
+): Promise<ShareRecipientGroupDetail | undefined> {
+  const result = db
+    .prepare(
+      `UPDATE share_recipient_groups SET name = ?, updated_at = datetime('now')
+       WHERE id = ? AND owner_user_id = ?`,
+    )
+    .run(name, groupId, ownerUserId)
+  if (!Number(result.changes)) return undefined
+  return findShareRecipientGroupForOwner(groupId, ownerUserId)
+}
+
+export async function replaceShareRecipientGroupMembers(
+  groupId: number,
+  ownerUserId: number,
+  memberUserIds: number[],
+): Promise<ShareRecipientGroupDetail | undefined> {
+  const owned = db
+    .prepare(`SELECT id FROM share_recipient_groups WHERE id = ? AND owner_user_id = ?`)
+    .get(groupId, ownerUserId)
+  if (!owned) return undefined
+  const uniqueIds = Array.from(
+    new Set(
+      memberUserIds
+        .map((id) => Number(id))
+        .filter((id) => Number.isFinite(id) && id > 0 && id !== ownerUserId),
+    ),
+  )
+  db.exec('BEGIN')
+  try {
+    db.prepare(`DELETE FROM share_recipient_group_members WHERE group_id = ?`).run(groupId)
+    const insertMember = db.prepare(
+      `INSERT INTO share_recipient_group_members (group_id, user_id) VALUES (?, ?)`,
+    )
+    for (const userId of uniqueIds) {
+      insertMember.run(groupId, userId)
+    }
+    db.prepare(`UPDATE share_recipient_groups SET updated_at = datetime('now') WHERE id = ?`).run(groupId)
+    db.exec('COMMIT')
+  } catch (err) {
+    db.exec('ROLLBACK')
+    throw err
+  }
+  return findShareRecipientGroupForOwner(groupId, ownerUserId)
+}
+
+export async function deleteShareRecipientGroup(groupId: number, ownerUserId: number): Promise<boolean> {
+  const result = db
+    .prepare(`DELETE FROM share_recipient_groups WHERE id = ? AND owner_user_id = ?`)
+    .run(groupId, ownerUserId)
+  return Number(result.changes) > 0
+}
+
+export async function listShareRecipientGroupMemberIds(
+  groupId: number,
+  ownerUserId: number,
+): Promise<number[] | undefined> {
+  const owned = db
+    .prepare(`SELECT id FROM share_recipient_groups WHERE id = ? AND owner_user_id = ?`)
+    .get(groupId, ownerUserId)
+  if (!owned) return undefined
+  const rows = db
+    .prepare(`SELECT user_id FROM share_recipient_group_members WHERE group_id = ? ORDER BY user_id ASC`)
+    .all(groupId) as { user_id: number }[]
+  return rows.map((row) => Number(row.user_id))
 }
 
 export async function ensureAdminUser() {

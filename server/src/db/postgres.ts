@@ -9,6 +9,8 @@ import type {
   SavedChartPayload,
   SavedChartRow,
   SavedChartSummary,
+  ShareRecipientGroupDetail,
+  ShareRecipientGroupSummary,
   UserRow,
   PaymentOrderRow,
 } from '../types.js'
@@ -135,6 +137,30 @@ export async function initDb() {
     ALTER TABLE chart_group_shares
     ADD COLUMN IF NOT EXISTS last_synced_at TIMESTAMPTZ
   `)
+
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS share_recipient_groups (
+      id SERIAL PRIMARY KEY,
+      owner_user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      name TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      UNIQUE(owner_user_id, name)
+    )
+  `)
+  await pool.query(
+    `CREATE INDEX IF NOT EXISTS idx_share_recipient_groups_owner ON share_recipient_groups(owner_user_id)`,
+  )
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS share_recipient_group_members (
+      group_id INTEGER NOT NULL REFERENCES share_recipient_groups(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      PRIMARY KEY (group_id, user_id)
+    )
+  `)
+  await pool.query(
+    `CREATE INDEX IF NOT EXISTS idx_share_recipient_group_members_user ON share_recipient_group_members(user_id)`,
+  )
 
   await pool.query(`
     ALTER TABLE users
@@ -1106,6 +1132,178 @@ export async function deleteMirroredChartsByShareNotInSources(
     removed += result.rowCount ?? 0
   }
   return removed
+}
+
+function mapShareRecipientGroupSummary(row: Record<string, unknown>): ShareRecipientGroupSummary {
+  return {
+    id: Number(row.id),
+    name: String(row.name),
+    memberCount: Number(row.member_count ?? 0),
+    createdAt: toIsoString(row.created_at),
+    updatedAt: toIsoString(row.updated_at),
+  }
+}
+
+export async function listShareRecipientGroups(ownerUserId: number): Promise<ShareRecipientGroupSummary[]> {
+  const result = await pool.query(
+    `SELECT g.id, g.name, g.created_at, g.updated_at,
+            COALESCE(COUNT(m.user_id), 0)::int AS member_count
+     FROM share_recipient_groups g
+     LEFT JOIN share_recipient_group_members m ON m.group_id = g.id
+     WHERE g.owner_user_id = $1
+     GROUP BY g.id
+     ORDER BY g.updated_at DESC, g.id DESC`,
+    [ownerUserId],
+  )
+  return result.rows.map((row) => mapShareRecipientGroupSummary(row as Record<string, unknown>))
+}
+
+export async function findShareRecipientGroupForOwner(
+  groupId: number,
+  ownerUserId: number,
+): Promise<ShareRecipientGroupDetail | undefined> {
+  const result = await pool.query(
+    `SELECT g.id, g.name, g.created_at, g.updated_at,
+            COALESCE(COUNT(m.user_id), 0)::int AS member_count
+     FROM share_recipient_groups g
+     LEFT JOIN share_recipient_group_members m ON m.group_id = g.id
+     WHERE g.id = $1 AND g.owner_user_id = $2
+     GROUP BY g.id`,
+    [groupId, ownerUserId],
+  )
+  const row = result.rows[0] as Record<string, unknown> | undefined
+  if (!row) return undefined
+  const membersResult = await pool.query(
+    `SELECT u.id AS user_id, u.name, u.email
+     FROM share_recipient_group_members m
+     JOIN users u ON u.id = m.user_id
+     WHERE m.group_id = $1
+     ORDER BY u.name ASC, u.id ASC`,
+    [groupId],
+  )
+  const summary = mapShareRecipientGroupSummary(row)
+  return {
+    ...summary,
+    members: membersResult.rows.map((m) => ({
+      userId: Number((m as Record<string, unknown>).user_id),
+      name: String((m as Record<string, unknown>).name),
+      email: String((m as Record<string, unknown>).email),
+    })),
+  }
+}
+
+export async function createShareRecipientGroup(
+  ownerUserId: number,
+  name: string,
+  memberUserIds: number[],
+): Promise<ShareRecipientGroupDetail> {
+  const client = await pool.connect()
+  let groupId = 0
+  try {
+    await client.query('BEGIN')
+    const inserted = await client.query(
+      `INSERT INTO share_recipient_groups (owner_user_id, name)
+       VALUES ($1, $2)
+       RETURNING id`,
+      [ownerUserId, name],
+    )
+    groupId = Number(inserted.rows[0].id)
+    const uniqueIds = Array.from(
+      new Set(
+        memberUserIds
+          .map((id) => Number(id))
+          .filter((id) => Number.isFinite(id) && id > 0 && id !== ownerUserId),
+      ),
+    )
+    for (const userId of uniqueIds) {
+      await client.query(
+        `INSERT INTO share_recipient_group_members (group_id, user_id) VALUES ($1, $2)
+         ON CONFLICT DO NOTHING`,
+        [groupId, userId],
+      )
+    }
+    await client.query('COMMIT')
+  } catch (err) {
+    await client.query('ROLLBACK')
+    throw err
+  } finally {
+    client.release()
+  }
+  const created = await findShareRecipientGroupForOwner(groupId, ownerUserId)
+  if (!created) throw new Error('建立分享群組失敗')
+  return created
+}
+
+export async function renameShareRecipientGroup(
+  groupId: number,
+  ownerUserId: number,
+  name: string,
+): Promise<ShareRecipientGroupDetail | undefined> {
+  const result = await pool.query(
+    `UPDATE share_recipient_groups SET name = $1, updated_at = NOW()
+     WHERE id = $2 AND owner_user_id = $3`,
+    [name, groupId, ownerUserId],
+  )
+  if (!result.rowCount) return undefined
+  return findShareRecipientGroupForOwner(groupId, ownerUserId)
+}
+
+export async function replaceShareRecipientGroupMembers(
+  groupId: number,
+  ownerUserId: number,
+  memberUserIds: number[],
+): Promise<ShareRecipientGroupDetail | undefined> {
+  const owned = await pool.query(
+    `SELECT id FROM share_recipient_groups WHERE id = $1 AND owner_user_id = $2`,
+    [groupId, ownerUserId],
+  )
+  if (!owned.rows[0]) return undefined
+  const uniqueIds = Array.from(
+    new Set(memberUserIds.map((id) => Number(id)).filter((id) => Number.isFinite(id) && id > 0 && id !== ownerUserId)),
+  )
+  const client = await pool.connect()
+  try {
+    await client.query('BEGIN')
+    await client.query(`DELETE FROM share_recipient_group_members WHERE group_id = $1`, [groupId])
+    for (const userId of uniqueIds) {
+      await client.query(
+        `INSERT INTO share_recipient_group_members (group_id, user_id) VALUES ($1, $2)`,
+        [groupId, userId],
+      )
+    }
+    await client.query(`UPDATE share_recipient_groups SET updated_at = NOW() WHERE id = $1`, [groupId])
+    await client.query('COMMIT')
+  } catch (err) {
+    await client.query('ROLLBACK')
+    throw err
+  } finally {
+    client.release()
+  }
+  return findShareRecipientGroupForOwner(groupId, ownerUserId)
+}
+
+export async function deleteShareRecipientGroup(groupId: number, ownerUserId: number): Promise<boolean> {
+  const result = await pool.query(
+    `DELETE FROM share_recipient_groups WHERE id = $1 AND owner_user_id = $2`,
+    [groupId, ownerUserId],
+  )
+  return (result.rowCount ?? 0) > 0
+}
+
+export async function listShareRecipientGroupMemberIds(
+  groupId: number,
+  ownerUserId: number,
+): Promise<number[] | undefined> {
+  const owned = await pool.query(
+    `SELECT id FROM share_recipient_groups WHERE id = $1 AND owner_user_id = $2`,
+    [groupId, ownerUserId],
+  )
+  if (!owned.rows[0]) return undefined
+  const result = await pool.query(
+    `SELECT user_id FROM share_recipient_group_members WHERE group_id = $1 ORDER BY user_id ASC`,
+    [groupId],
+  )
+  return result.rows.map((row) => Number((row as Record<string, unknown>).user_id))
 }
 
 export async function ensureAdminUser() {

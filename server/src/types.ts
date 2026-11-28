@@ -149,3 +149,22 @@ export interface SavedChartSummary {
 export interface SavedChartDetail extends SavedChartSummary {
   payload: SavedChartPayload
 }
+
+/** 老師端可重用的分享接收群組（學員名單） */
+export interface ShareRecipientGroupSummary {
+  id: number
+  name: string
+  memberCount: number
+  createdAt: string
+  updatedAt: string
+}
+
+export interface ShareRecipientGroupMember {
+  userId: number
+  name: string
+  email: string
+}
+
+export interface ShareRecipientGroupDetail extends ShareRecipientGroupSummary {
+  members: ShareRecipientGroupMember[]
+}

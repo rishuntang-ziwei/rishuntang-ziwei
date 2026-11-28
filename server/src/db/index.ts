@@ -124,5 +124,24 @@ export const touchTrustedDevice = (id: number) => driver.touchTrustedDevice(id)
 export const listTrustedDevices = (userId?: number) => driver.listTrustedDevices(userId)
 export const revokeTrustedDevice = (id: number) => driver.revokeTrustedDevice(id)
 export const revokeAllTrustedDevicesForUser = (userId: number) => driver.revokeAllTrustedDevicesForUser(userId)
+export const listShareRecipientGroups = (ownerUserId: number) => driver.listShareRecipientGroups(ownerUserId)
+export const findShareRecipientGroupForOwner = (groupId: number, ownerUserId: number) =>
+  driver.findShareRecipientGroupForOwner(groupId, ownerUserId)
+export const createShareRecipientGroup = (
+  ownerUserId: number,
+  name: string,
+  memberUserIds: number[],
+) => driver.createShareRecipientGroup(ownerUserId, name, memberUserIds)
+export const renameShareRecipientGroup = (groupId: number, ownerUserId: number, name: string) =>
+  driver.renameShareRecipientGroup(groupId, ownerUserId, name)
+export const replaceShareRecipientGroupMembers = (
+  groupId: number,
+  ownerUserId: number,
+  memberUserIds: number[],
+) => driver.replaceShareRecipientGroupMembers(groupId, ownerUserId, memberUserIds)
+export const deleteShareRecipientGroup = (groupId: number, ownerUserId: number) =>
+  driver.deleteShareRecipientGroup(groupId, ownerUserId)
+export const listShareRecipientGroupMemberIds = (groupId: number, ownerUserId: number) =>
+  driver.listShareRecipientGroupMemberIds(groupId, ownerUserId)
 
 export { toPublicUser } from './shared.js'
