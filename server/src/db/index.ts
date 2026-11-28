@@ -124,24 +124,18 @@ export const touchTrustedDevice = (id: number) => driver.touchTrustedDevice(id)
 export const listTrustedDevices = (userId?: number) => driver.listTrustedDevices(userId)
 export const revokeTrustedDevice = (id: number) => driver.revokeTrustedDevice(id)
 export const revokeAllTrustedDevicesForUser = (userId: number) => driver.revokeAllTrustedDevicesForUser(userId)
-export const listShareRecipientGroups = (ownerUserId: number) => driver.listShareRecipientGroups(ownerUserId)
-export const findShareRecipientGroupForOwner = (groupId: number, ownerUserId: number) =>
-  driver.findShareRecipientGroupForOwner(groupId, ownerUserId)
-export const createShareRecipientGroup = (
-  ownerUserId: number,
+export const listMemberGroups = () => driver.listMemberGroups()
+export const findMemberGroup = (groupId: number) => driver.findMemberGroup(groupId)
+export const createMemberGroup = (
+  createdByUserId: number | null,
   name: string,
   memberUserIds: number[],
-) => driver.createShareRecipientGroup(ownerUserId, name, memberUserIds)
-export const renameShareRecipientGroup = (groupId: number, ownerUserId: number, name: string) =>
-  driver.renameShareRecipientGroup(groupId, ownerUserId, name)
-export const replaceShareRecipientGroupMembers = (
-  groupId: number,
-  ownerUserId: number,
-  memberUserIds: number[],
-) => driver.replaceShareRecipientGroupMembers(groupId, ownerUserId, memberUserIds)
-export const deleteShareRecipientGroup = (groupId: number, ownerUserId: number) =>
-  driver.deleteShareRecipientGroup(groupId, ownerUserId)
-export const listShareRecipientGroupMemberIds = (groupId: number, ownerUserId: number) =>
-  driver.listShareRecipientGroupMemberIds(groupId, ownerUserId)
+) => driver.createMemberGroup(createdByUserId, name, memberUserIds)
+export const renameMemberGroup = (groupId: number, name: string) =>
+  driver.renameMemberGroup(groupId, name)
+export const replaceMemberGroupMembers = (groupId: number, memberUserIds: number[]) =>
+  driver.replaceMemberGroupMembers(groupId, memberUserIds)
+export const deleteMemberGroup = (groupId: number) => driver.deleteMemberGroup(groupId)
+export const listMemberGroupMemberIds = (groupId: number) => driver.listMemberGroupMemberIds(groupId)
 
 export { toPublicUser } from './shared.js'

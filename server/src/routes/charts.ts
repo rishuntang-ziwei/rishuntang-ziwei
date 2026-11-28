@@ -4,22 +4,17 @@ import {
   countOwnSavedCharts,
   createChartGroup,
   createSavedChart,
-  createShareRecipientGroup,
   deleteChartGroup,
   deleteSavedChart,
-  deleteShareRecipientGroup,
-  findShareRecipientGroupForOwner,
   findUserByEmail,
   findUserById,
   getSavedChartDetailForUser,
   listChartGroupsByUser,
+  listMemberGroupMemberIds,
+  listMemberGroups,
   listSavedChartsByUser,
-  listShareRecipientGroupMemberIds,
-  listShareRecipientGroups,
   removeChartsFromGroup,
   renameChartGroup,
-  renameShareRecipientGroup,
-  replaceShareRecipientGroupMembers,
   updateSavedChart,
 } from '../db.js'
 import { requireAuth, requireActiveMember, requireApprovedMember } from '../middleware.js'
@@ -63,13 +58,6 @@ function normalizeChartIds(raw: unknown): number[] | null {
   return [...new Set(ids)].slice(0, 200)
 }
 
-function normalizeRecipientGroupName(raw: unknown): string | null {
-  if (typeof raw !== 'string') return null
-  const name = raw.trim()
-  if (!name || name.length > 40) return null
-  return name
-}
-
 function normalizeUserIds(raw: unknown): number[] {
   if (!Array.isArray(raw)) return []
   return [
@@ -87,35 +75,6 @@ function normalizeEmails(raw: unknown): string[] {
         .filter(Boolean),
     ),
   ].slice(0, 50)
-}
-
-async function resolveMemberUserIdsFromBody(
-  sender: PublicUser,
-  body: { memberUserIds?: unknown; memberEmails?: unknown },
-): Promise<{ ok: true; userIds: number[] } | { ok: false; status: number; error: string }> {
-  if (isAdminUser(sender)) {
-    return { ok: true, userIds: normalizeUserIds(body.memberUserIds) }
-  }
-  const emails = normalizeEmails(body.memberEmails)
-  const userIds: number[] = []
-  const missing: string[] = []
-  for (const email of emails) {
-    const user = await findUserByEmail(email)
-    if (!user) {
-      missing.push(email)
-      continue
-    }
-    if (user.id === sender.id) continue
-    if (user.status === 'rejected' || user.status === 'pending') {
-      missing.push(email)
-      continue
-    }
-    userIds.push(user.id)
-  }
-  if (missing.length) {
-    return { ok: false, status: 404, error: `找不到或未開通：${missing.join('、')}` }
-  }
-  return { ok: true, userIds: [...new Set(userIds)] }
 }
 
 router.get('/groups', async (req, res) => {
@@ -204,96 +163,8 @@ router.put('/groups/:groupId/members', requireActiveMember, async (req, res) => 
   res.json({ updated })
 })
 
-router.get('/recipient-groups', requireActiveMember, async (req, res) => {
-  const groups = await listShareRecipientGroups(req.authUser!.id)
-  res.json({ groups })
-})
-
-router.get('/recipient-groups/:groupId', requireActiveMember, async (req, res) => {
-  const groupId = Number(req.params.groupId)
-  if (!Number.isFinite(groupId)) {
-    res.status(400).json({ error: '無效的群組 ID' })
-    return
-  }
-  const group = await findShareRecipientGroupForOwner(groupId, req.authUser!.id)
-  if (!group) {
-    res.status(404).json({ error: '找不到分享群組' })
-    return
-  }
-  res.json({ group })
-})
-
-router.post('/recipient-groups', requireActiveMember, async (req, res) => {
-  const name = normalizeRecipientGroupName(req.body?.name)
-  if (!name) {
-    res.status(400).json({ error: '請輸入群組名稱（最多 40 字）' })
-    return
-  }
-  const resolved = await resolveMemberUserIdsFromBody(req.authUser!, req.body || {})
-  if (!resolved.ok) {
-    res.status(resolved.status).json({ error: resolved.error })
-    return
-  }
-  try {
-    const group = await createShareRecipientGroup(req.authUser!.id, name, resolved.userIds)
-    res.status(201).json({ group })
-  } catch (err) {
-    const message = err instanceof Error ? err.message : ''
-    if (/unique|UNIQUE|duplicate/i.test(message)) {
-      res.status(409).json({ error: '已有同名分享群組' })
-      return
-    }
-    console.error('[charts/recipient-groups POST]', err)
-    res.status(500).json({ error: '建立分享群組失敗' })
-  }
-})
-
-router.patch('/recipient-groups/:groupId', requireActiveMember, async (req, res) => {
-  const groupId = Number(req.params.groupId)
-  if (!Number.isFinite(groupId)) {
-    res.status(400).json({ error: '無效的群組 ID' })
-    return
-  }
-  const name = normalizeRecipientGroupName(req.body?.name)
-  if (!name) {
-    res.status(400).json({ error: '請輸入群組名稱（最多 40 字）' })
-    return
-  }
-  const resolved = await resolveMemberUserIdsFromBody(req.authUser!, req.body || {})
-  if (!resolved.ok) {
-    res.status(resolved.status).json({ error: resolved.error })
-    return
-  }
-  try {
-    const renamed = await renameShareRecipientGroup(groupId, req.authUser!.id, name)
-    if (!renamed) {
-      res.status(404).json({ error: '找不到分享群組' })
-      return
-    }
-    const group = await replaceShareRecipientGroupMembers(groupId, req.authUser!.id, resolved.userIds)
-    res.json({ group })
-  } catch (err) {
-    const message = err instanceof Error ? err.message : ''
-    if (/unique|UNIQUE|duplicate/i.test(message)) {
-      res.status(409).json({ error: '已有同名分享群組' })
-      return
-    }
-    console.error('[charts/recipient-groups PATCH]', err)
-    res.status(500).json({ error: '更新分享群組失敗' })
-  }
-})
-
-router.delete('/recipient-groups/:groupId', requireActiveMember, async (req, res) => {
-  const groupId = Number(req.params.groupId)
-  if (!Number.isFinite(groupId)) {
-    res.status(400).json({ error: '無效的群組 ID' })
-    return
-  }
-  if (!(await deleteShareRecipientGroup(groupId, req.authUser!.id))) {
-    res.status(404).json({ error: '找不到分享群組' })
-    return
-  }
-  res.json({ ok: true })
+router.get('/member-groups', requireActiveMember, async (_req, res) => {
+  res.json({ groups: await listMemberGroups() })
 })
 
 router.post('/groups/:groupId/share', requireActiveMember, async (req, res) => {
@@ -304,7 +175,7 @@ router.post('/groups/:groupId/share', requireActiveMember, async (req, res) => {
   }
 
   const sender = req.authUser!
-  const recipientGroupIdRaw = req.body?.recipientGroupId
+  const memberGroupIdRaw = req.body?.memberGroupId ?? req.body?.recipientGroupId
   const recipientUserIdsRaw = req.body?.recipientUserIds
   const recipientEmailsRaw = req.body?.recipientEmails
   const recipientUserIdRaw = req.body?.recipientUserId
@@ -313,17 +184,17 @@ router.post('/groups/:groupId/share', requireActiveMember, async (req, res) => {
   const resolveBatchUserIds = async (): Promise<
     { ok: true; userIds: number[] } | { ok: false; status: number; error: string }
   > => {
-    if (recipientGroupIdRaw != null && recipientGroupIdRaw !== '') {
-      const recipientGroupId = Number(recipientGroupIdRaw)
-      if (!Number.isFinite(recipientGroupId) || recipientGroupId <= 0) {
-        return { ok: false, status: 400, error: '無效的分享群組' }
+    if (memberGroupIdRaw != null && memberGroupIdRaw !== '') {
+      const memberGroupId = Number(memberGroupIdRaw)
+      if (!Number.isFinite(memberGroupId) || memberGroupId <= 0) {
+        return { ok: false, status: 400, error: '無效的會員群組' }
       }
-      const memberIds = await listShareRecipientGroupMemberIds(recipientGroupId, sender.id)
+      const memberIds = await listMemberGroupMemberIds(memberGroupId)
       if (!memberIds) {
-        return { ok: false, status: 404, error: '找不到分享群組' }
+        return { ok: false, status: 404, error: '找不到會員群組' }
       }
       if (!memberIds.length) {
-        return { ok: false, status: 400, error: '此分享群組沒有成員' }
+        return { ok: false, status: 400, error: '此會員群組沒有成員' }
       }
       return { ok: true, userIds: memberIds }
     }

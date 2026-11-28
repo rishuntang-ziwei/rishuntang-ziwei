@@ -150,21 +150,30 @@ export interface SavedChartDetail extends SavedChartSummary {
   payload: SavedChartPayload
 }
 
-/** 老師端可重用的分享接收群組（學員名單） */
-export interface ShareRecipientGroupSummary {
+/** 管理員維護的會員群組（命盤資料夾分享用） */
+export interface MemberGroupSummary {
   id: number
   name: string
   memberCount: number
+  createdByUserId: number | null
   createdAt: string
   updatedAt: string
 }
 
-export interface ShareRecipientGroupMember {
+export interface MemberGroupMember {
   userId: number
   name: string
   email: string
+  status: PublicUser['status']
+  role: PublicUser['role']
+  membershipActive: boolean
 }
 
-export interface ShareRecipientGroupDetail extends ShareRecipientGroupSummary {
-  members: ShareRecipientGroupMember[]
+export interface MemberGroupDetail extends MemberGroupSummary {
+  members: MemberGroupMember[]
 }
+
+/** @deprecated 改用 MemberGroup*；保留別名相容舊呼叫端 */
+export type ShareRecipientGroupSummary = MemberGroupSummary
+export type ShareRecipientGroupMember = MemberGroupMember
+export type ShareRecipientGroupDetail = MemberGroupDetail

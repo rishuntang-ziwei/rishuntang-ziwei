@@ -14,14 +14,20 @@ import { formatBirthDateTime } from '../chartFormat.js'
 import {
   countAdmins,
   createAdminAuditLog,
+  createMemberGroup,
+  deleteMemberGroup,
   deleteUser,
+  findMemberGroup,
   findUserById,
   getSavedChartDetailForUser,
   grantUserMembership,
   listAdminAuditLogs,
+  listMemberGroups,
   listSavedChartsByUser,
   listTrustedDevices,
   listUsers,
+  renameMemberGroup,
+  replaceMemberGroupMembers,
   revokeTrustedDevice,
   revokeUserMembership,
   setUserMembershipExpiry,
@@ -675,6 +681,132 @@ router.post('/users/:id/set-membership-expiry', async (req, res) => {
     message: parsed ? '已更新付費到期日' : '已取消付費會員',
     user,
   })
+})
+
+function normalizeMemberGroupName(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null
+  const name = raw.trim()
+  if (!name || name.length > 40) return null
+  return name
+}
+
+function normalizeMemberGroupUserIds(raw: unknown): number[] {
+  if (!Array.isArray(raw)) return []
+  return [
+    ...new Set(raw.map((v) => Number(v)).filter((id) => Number.isFinite(id) && id > 0)),
+  ].slice(0, 500)
+}
+
+router.get('/member-groups', async (_req, res) => {
+  res.json({ groups: await listMemberGroups() })
+})
+
+router.get('/member-groups/:groupId', async (req, res) => {
+  const groupId = Number(req.params.groupId)
+  if (!Number.isFinite(groupId)) {
+    res.status(400).json({ error: '無效的群組 ID' })
+    return
+  }
+  const group = await findMemberGroup(groupId)
+  if (!group) {
+    res.status(404).json({ error: '找不到會員群組' })
+    return
+  }
+  res.json({ group })
+})
+
+router.post('/member-groups', async (req, res) => {
+  if (rejectInvalidPin(req, res)) return
+  const name = normalizeMemberGroupName(req.body?.name)
+  if (!name) {
+    res.status(400).json({ error: '請輸入群組名稱（最多 40 字）' })
+    return
+  }
+  const memberUserIds = normalizeMemberGroupUserIds(req.body?.memberUserIds)
+  try {
+    const group = await createMemberGroup(req.authUser?.id ?? null, name, memberUserIds)
+    await recordAudit(req, 'create_member_group', null, name, {
+      groupId: group.id,
+      name: group.name,
+      memberCount: group.memberCount,
+      memberUserIds: group.members.map((m) => m.userId),
+    })
+    res.status(201).json({ group })
+  } catch (err) {
+    const message = err instanceof Error ? err.message : ''
+    if (/unique|UNIQUE|duplicate/i.test(message)) {
+      res.status(409).json({ error: '已有同名會員群組' })
+      return
+    }
+    console.error('[admin/member-groups POST]', err)
+    res.status(500).json({ error: '建立會員群組失敗' })
+  }
+})
+
+router.patch('/member-groups/:groupId', async (req, res) => {
+  if (rejectInvalidPin(req, res)) return
+  const groupId = Number(req.params.groupId)
+  if (!Number.isFinite(groupId)) {
+    res.status(400).json({ error: '無效的群組 ID' })
+    return
+  }
+  const name = normalizeMemberGroupName(req.body?.name)
+  if (!name) {
+    res.status(400).json({ error: '請輸入群組名稱（最多 40 字）' })
+    return
+  }
+  const memberUserIds = normalizeMemberGroupUserIds(req.body?.memberUserIds)
+  try {
+    const renamed = await renameMemberGroup(groupId, name)
+    if (!renamed) {
+      res.status(404).json({ error: '找不到會員群組' })
+      return
+    }
+    const group = await replaceMemberGroupMembers(groupId, memberUserIds)
+    if (!group) {
+      res.status(404).json({ error: '找不到會員群組' })
+      return
+    }
+    await recordAudit(req, 'update_member_group', null, group.name, {
+      groupId: group.id,
+      name: group.name,
+      memberCount: group.memberCount,
+      memberUserIds: group.members.map((m) => m.userId),
+    })
+    res.json({ group })
+  } catch (err) {
+    const message = err instanceof Error ? err.message : ''
+    if (/unique|UNIQUE|duplicate/i.test(message)) {
+      res.status(409).json({ error: '已有同名會員群組' })
+      return
+    }
+    console.error('[admin/member-groups PATCH]', err)
+    res.status(500).json({ error: '更新會員群組失敗' })
+  }
+})
+
+router.delete('/member-groups/:groupId', async (req, res) => {
+  if (rejectInvalidPin(req, res)) return
+  const groupId = Number(req.params.groupId)
+  if (!Number.isFinite(groupId)) {
+    res.status(400).json({ error: '無效的群組 ID' })
+    return
+  }
+  const existing = await findMemberGroup(groupId)
+  if (!existing) {
+    res.status(404).json({ error: '找不到會員群組' })
+    return
+  }
+  if (!(await deleteMemberGroup(groupId))) {
+    res.status(404).json({ error: '找不到會員群組' })
+    return
+  }
+  await recordAudit(req, 'delete_member_group', null, existing.name, {
+    groupId: existing.id,
+    name: existing.name,
+    memberCount: existing.memberCount,
+  })
+  res.json({ ok: true })
 })
 
 router.delete('/users/:id', async (req, res) => {

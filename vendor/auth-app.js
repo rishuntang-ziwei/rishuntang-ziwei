@@ -637,7 +637,7 @@
     })
   }
 
-  function renderAdminMemberTabs(summary, activeTab) {
+  function renderAdminMemberTabs(summary, activeTab, groupCount) {
     return (
       '<div class="admin-member-tabs">' +
         '<button type="button" class="admin-member-tab' + (activeTab === 'free' ? ' is-active' : '') + '" data-admin-tab="free">免費會員（' + summary.free + '）</button>' +
@@ -645,8 +645,249 @@
         '<button type="button" class="admin-member-tab' + (activeTab === 'expiring' ? ' is-active' : '') + '" data-admin-tab="expiring">即將到期（' + (summary.expiring || 0) + '）</button>' +
         '<button type="button" class="admin-member-tab' + (activeTab === 'pending' ? ' is-active' : '') + '" data-admin-tab="pending">待審核（' + summary.pending + '）</button>' +
         '<button type="button" class="admin-member-tab' + (activeTab === 'admins' ? ' is-active' : '') + '" data-admin-tab="admins">管理員（' + summary.admins + '）</button>' +
+        '<button type="button" class="admin-member-tab' + (activeTab === 'groups' ? ' is-active' : '') + '" data-admin-tab="groups">會員群組（' + (groupCount || 0) + '）</button>' +
       '</div>'
     )
+  }
+
+  function filterMemberGroupPickerUsers(users) {
+    return (users || []).filter(function (u) {
+      if (u.role !== 'user') return false
+      if (u.status === 'pending' || u.status === 'rejected') return false
+      return true
+    })
+  }
+
+  function memberGroupStatusLabel(user) {
+    if (user.membershipActive) return '付費'
+    if (user.status === 'approved') return '免費'
+    return user.status || '—'
+  }
+
+  function renderMemberGroupsTable(groups) {
+    if (!groups.length) {
+      return (
+        '<table class="admin-member-table">' +
+          '<thead><tr><th>群組名稱</th><th>人數</th><th>更新時間</th><th>操作</th></tr></thead>' +
+          '<tbody><tr><td colspan="4" class="admin-empty">尚無會員群組，請按「建立群組」新增。</td></tr></tbody>' +
+        '</table>'
+      )
+    }
+    const rows = groups
+      .map(function (g) {
+        return (
+          '<tr>' +
+            '<td>' + escapeAdminHtml(g.name) + '</td>' +
+            '<td>' + Number(g.memberCount || 0) + '</td>' +
+            '<td>' + new Date(g.updatedAt).toLocaleString('zh-TW') + '</td>' +
+            '<td><div class="admin-actions">' +
+              '<button type="button" data-edit-member-group="' + g.id + '" data-name="' + escapeAdminHtml(g.name) + '">編輯</button>' +
+              '<button type="button" class="danger" data-delete-member-group="' + g.id + '" data-name="' + escapeAdminHtml(g.name) + '">刪除</button>' +
+            '</div></td>' +
+          '</tr>'
+        )
+      })
+      .join('')
+    return (
+      '<table class="admin-member-table">' +
+        '<thead><tr><th>群組名稱</th><th>人數</th><th>更新時間</th><th>操作</th></tr></thead>' +
+        '<tbody>' + rows + '</tbody>' +
+      '</table>'
+    )
+  }
+
+  function showMemberGroupEditorModal(options) {
+    const existing = document.getElementById('memberGroupEditorModal')
+    if (existing) existing.remove()
+
+    const groupId = options && options.groupId ? Number(options.groupId) : null
+    const initialName = (options && options.name) || ''
+    const selectedIds = new Set(
+      ((options && options.memberUserIds) || []).map(function (id) { return Number(id) }),
+    )
+    const pickerUsers = filterMemberGroupPickerUsers(options && options.users)
+
+    const modal = document.createElement('div')
+    modal.id = 'memberGroupEditorModal'
+    modal.className = 'password-modal'
+    modal.innerHTML =
+      '<div class="password-modal-card chart-share-modal-card" style="max-width:520px">' +
+        '<h3>' + (groupId ? '編輯會員群組' : '建立會員群組') + '</h3>' +
+        '<p class="auth-note">群組供命盤資料庫「分享資料夾 → 會員群組」使用。</p>' +
+        '<label>群組名稱<input type="text" id="memberGroupNameInput" maxlength="40" value="' +
+          escapeAdminHtml(initialName) + '" placeholder="例如：21梯流年班"></label>' +
+        '<input type="search" id="memberGroupMemberSearch" class="chart-share-member-search" placeholder="搜尋姓名或 Email…" autocomplete="off" />' +
+        '<div id="memberGroupMemberList" class="chart-share-member-list" role="group" aria-label="選擇群組成員"></div>' +
+        '<div class="auth-error" id="memberGroupEditorError" hidden></div>' +
+        '<div class="password-modal-actions">' +
+          '<button type="button" class="secondary" id="memberGroupEditorCancel">取消</button>' +
+          '<button type="button" class="primary" id="memberGroupEditorSave">儲存</button>' +
+        '</div>' +
+      '</div>'
+
+    document.body.appendChild(modal)
+
+    function renderPicker(query) {
+      const listEl = document.getElementById('memberGroupMemberList')
+      if (!listEl) return
+      const q = String(query || '').trim().toLowerCase()
+      const rows = pickerUsers.filter(function (u) {
+        if (!q) return true
+        return (
+          String(u.name || '').toLowerCase().includes(q) ||
+          String(u.email || '').toLowerCase().includes(q)
+        )
+      })
+      if (!rows.length) {
+        listEl.innerHTML =
+          '<div class="chart-share-empty">' +
+          (q ? '找不到符合的會員' : '沒有可加入的會員') +
+          '</div>'
+        return
+      }
+      listEl.innerHTML = rows
+        .map(function (u) {
+          const checked = selectedIds.has(Number(u.id)) ? ' checked' : ''
+          return (
+            '<label class="chart-share-member-row">' +
+              '<input type="checkbox" name="memberGroupMember" value="' +
+                escapeAdminHtml(String(u.id)) + '"' + checked + ' />' +
+              '<span class="chart-share-member-main">' +
+                '<span class="chart-share-member-name">' + escapeAdminHtml(u.name || '—') + '</span>' +
+                '<span class="chart-share-member-email">' + escapeAdminHtml(u.email || '') + '</span>' +
+              '</span>' +
+              '<span class="chart-share-member-tag">' + escapeAdminHtml(memberGroupStatusLabel(u)) + '</span>' +
+            '</label>'
+          )
+        })
+        .join('')
+    }
+
+    renderPicker('')
+
+    document.getElementById('memberGroupEditorCancel').addEventListener('click', function () {
+      modal.remove()
+    })
+    document.getElementById('memberGroupMemberSearch').addEventListener('input', function (e) {
+      const boxes = document.querySelectorAll('#memberGroupMemberList input[name="memberGroupMember"]')
+      boxes.forEach(function (el) {
+        const id = Number(el.value)
+        if (el.checked) selectedIds.add(id)
+        else selectedIds.delete(id)
+      })
+      renderPicker(e.target.value)
+    })
+    document.getElementById('memberGroupMemberList').addEventListener('change', function (e) {
+      if (!e.target || e.target.name !== 'memberGroupMember') return
+      const id = Number(e.target.value)
+      if (e.target.checked) selectedIds.add(id)
+      else selectedIds.delete(id)
+    })
+    document.getElementById('memberGroupEditorSave').addEventListener('click', async function () {
+      const errorEl = document.getElementById('memberGroupEditorError')
+      const nameInput = document.getElementById('memberGroupNameInput')
+      const name = nameInput ? String(nameInput.value || '').trim() : ''
+      if (errorEl) {
+        errorEl.hidden = true
+        errorEl.textContent = ''
+      }
+      if (!name) {
+        if (errorEl) {
+          errorEl.textContent = '請輸入群組名稱'
+          errorEl.hidden = false
+        }
+        return
+      }
+      const boxes = document.querySelectorAll('#memberGroupMemberList input[name="memberGroupMember"]')
+      boxes.forEach(function (el) {
+        const id = Number(el.value)
+        if (el.checked) selectedIds.add(id)
+        else selectedIds.delete(id)
+      })
+      const adminPin = promptAdminPin()
+      if (!adminPin) return
+      const body = {
+        name: name,
+        memberUserIds: Array.from(selectedIds),
+        adminPin: adminPin,
+      }
+      try {
+        if (groupId) {
+          await auth.api('/api/admin/member-groups/' + groupId, {
+            method: 'PATCH',
+            body: JSON.stringify(body),
+          })
+          alert('已更新會員群組')
+        } else {
+          await auth.api('/api/admin/member-groups', {
+            method: 'POST',
+            body: JSON.stringify(body),
+          })
+          alert('已建立會員群組')
+        }
+        modal.remove()
+        await renderAdminPanel('groups')
+      } catch (err) {
+        if (errorEl) {
+          errorEl.textContent = err.message || '儲存失敗'
+          errorEl.hidden = false
+        }
+      }
+    })
+  }
+
+  async function openCreateMemberGroupModal(users) {
+    showMemberGroupEditorModal({ users: users || [] })
+  }
+
+  async function openEditMemberGroupModal(groupId, users) {
+    const data = await auth.api('/api/admin/member-groups/' + groupId)
+    const group = data.group
+    showMemberGroupEditorModal({
+      groupId: group.id,
+      name: group.name,
+      memberUserIds: (group.members || []).map(function (m) { return m.userId }),
+      users: users || [],
+    })
+  }
+
+  async function deleteMemberGroupById(groupId, name) {
+    if (!confirm('確定刪除會員群組「' + name + '」？\n不會刪除已分享出去的命盤。')) return
+    const adminPin = promptAdminPin()
+    if (!adminPin) return
+    await auth.api('/api/admin/member-groups/' + groupId, {
+      method: 'DELETE',
+      body: JSON.stringify({ adminPin: adminPin }),
+    })
+    alert('已刪除會員群組')
+    await renderAdminPanel('groups')
+  }
+
+  function bindMemberGroupEvents(panel, users) {
+    const createBtn = document.getElementById('createMemberGroupBtn')
+    if (createBtn) {
+      createBtn.addEventListener('click', function () {
+        openCreateMemberGroupModal(users)
+      })
+    }
+    panel.querySelectorAll('[data-edit-member-group]').forEach(function (btn) {
+      btn.addEventListener('click', async function () {
+        try {
+          await openEditMemberGroupModal(btn.dataset.editMemberGroup, users)
+        } catch (err) {
+          alert(err.message)
+        }
+      })
+    })
+    panel.querySelectorAll('[data-delete-member-group]').forEach(function (btn) {
+      btn.addEventListener('click', async function () {
+        try {
+          await deleteMemberGroupById(btn.dataset.deleteMemberGroup, btn.dataset.name || '此群組')
+        } catch (err) {
+          alert(err.message)
+        }
+      })
+    })
   }
 
   function renderAdminMemberRows(tab, members) {
@@ -776,6 +1017,9 @@
     if (tab === 'pending') {
       return '尚未審核通過的申請（若仍使用人工審核流程）。'
     }
+    if (tab === 'groups') {
+      return '由管理員維護的會員群組。命盤資料庫分享資料夾時可選擇這些群組，一次分享給整組成員。'
+    }
     return '系統管理員帳號。'
   }
 
@@ -845,13 +1089,27 @@
     panel.innerHTML = '<div class="auth-card"><p>載入中…</p></div>'
 
     try {
-      const [data, auditData, deviceData] = await Promise.all([
-        auth.api('/api/admin/members/' + adminMemberTab),
+      const isGroupsTab = adminMemberTab === 'groups'
+      const fetches = [
+        isGroupsTab
+          ? auth.api('/api/admin/members/summary')
+          : auth.api('/api/admin/members/' + adminMemberTab),
         auth.api('/api/admin/audit-logs?limit=20'),
         auth.api('/api/admin/trusted-devices'),
-      ])
+        auth.api('/api/admin/member-groups'),
+      ]
+      if (isGroupsTab) fetches.push(auth.api('/api/admin/users'))
+      const results = await Promise.all(fetches)
+      const data = results[0]
+      const auditData = results[1]
+      const deviceData = results[2]
+      const groupsData = results[3]
+      const usersData = isGroupsTab ? results[4] : null
+
       const summary = data.summary || { free: 0, paid: 0, expiring: 0, pending: 0, admins: 0 }
       const members = data.members || []
+      const groups = (groupsData && groupsData.groups) || []
+      const pickerUsers = (usersData && usersData.users) || []
       const auditLogs = auditData.logs || []
       const tabTitle =
         adminMemberTab === 'free'
@@ -862,25 +1120,37 @@
               ? '即將到期會員'
             : adminMemberTab === 'pending'
               ? '待審核會員'
+            : adminMemberTab === 'groups'
+              ? '會員群組'
               : '管理員'
+      const countLabel = isGroupsTab ? groups.length : members.length
       const expiringAlert =
         summary.expiring > 0 && adminMemberTab !== 'expiring'
           ? '<p class="admin-member-alert">有 <strong>' + summary.expiring + '</strong> 位付費會員將在 30 天內到期。<button type="button" class="secondary" data-admin-tab="expiring">查看即將到期</button></p>'
           : ''
+      const groupsToolbar = isGroupsTab
+        ? '<div class="admin-member-header" style="margin:0 0 12px;justify-content:flex-start">' +
+            '<button type="button" class="primary" id="createMemberGroupBtn">建立群組</button>' +
+          '</div>'
+        : ''
+      const mainTable = isGroupsTab
+        ? renderMemberGroupsTable(groups)
+        : renderAdminMemberTable(adminMemberTab, members)
 
       panel.innerHTML =
         '<div id="adminPanelInner" class="admin-member-db">' +
           '<div class="admin-member-header">' +
             '<div>' +
               '<h2>會員資料庫</h2>' +
-              '<p class="admin-member-subtitle">' + tabTitle + ' · 共 ' + members.length + ' 筆</p>' +
+              '<p class="admin-member-subtitle">' + tabTitle + ' · 共 ' + countLabel + ' 筆</p>' +
             '</div>' +
             '<button type="button" id="backToAppBtn">返回排盤</button>' +
           '</div>' +
-          renderAdminMemberTabs(summary, adminMemberTab) +
+          renderAdminMemberTabs(summary, adminMemberTab, groups.length) +
           expiringAlert +
           '<p class="admin-member-note">' + adminTabDescription(adminMemberTab) + '</p>' +
-          '<div class="admin-table-wrap">' + renderAdminMemberTable(adminMemberTab, members) + '</div>' +
+          groupsToolbar +
+          '<div class="admin-table-wrap">' + mainTable + '</div>' +
           renderTrustedDevicesSection(deviceData) +
           '<div class="admin-audit-section">' +
             '<h3>最近操作紀錄</h3>' +
@@ -890,6 +1160,7 @@
 
       bindAdminPanelEvents(panel)
       bindTrustedDeviceEvents(panel)
+      if (isGroupsTab) bindMemberGroupEvents(panel, pickerUsers)
     } catch (err) {
       panel.innerHTML = '<div class="auth-card auth-error">' + err.message + '</div>'
     }

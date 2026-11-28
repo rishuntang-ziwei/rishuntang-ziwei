@@ -10,6 +10,9 @@ export type AdminAuditAction =
   | 'reject_user'
   | 'revoke_trusted_device'
   | 'set_member_name'
+  | 'create_member_group'
+  | 'update_member_group'
+  | 'delete_member_group'
 
 export interface AdminAuditLogInput {
   adminId: number
@@ -63,6 +66,12 @@ export function auditActionLabel(action: AdminAuditAction): string {
       return '撤銷信任裝置'
     case 'set_member_name':
       return '修改會員姓名'
+    case 'create_member_group':
+      return '建立會員群組'
+    case 'update_member_group':
+      return '更新會員群組'
+    case 'delete_member_group':
+      return '刪除會員群組'
     default:
       return action
   }
