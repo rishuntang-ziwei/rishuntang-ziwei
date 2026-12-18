@@ -43,6 +43,7 @@
       flex-shrink: 0;
       padding: 16px;
       font-size: 20px;
+      order: 3;
     }
 
     .form-panel h2 {
@@ -139,6 +140,7 @@
       align-self: flex-start;
       max-height: calc(100vh - 24px);
       overflow-y: auto;
+      order: 1;
     }
 
     .app-toolbar-account {
@@ -183,6 +185,7 @@
       min-width: 0;
       display: flex;
       flex-direction: column;
+      order: 2;
     }
 
     #chartView {
@@ -929,8 +932,26 @@
     }
 
     @media (min-width: 901px) {
+      .form-panel {
+        width: 268px;
+        font-size: 16px;
+      }
+
+      .form-panel h2 {
+        font-size: 18px;
+      }
+
+      .form-panel label,
+      .form-panel input[type="text"],
+      .form-panel input[type="date"],
+      .form-panel input[type="number"],
+      .form-panel select,
+      .form-panel button {
+        font-size: 16px;
+      }
+
       .chart-outer {
-        max-width: min(1280px, calc(100vw - 392px - 200px), calc((100vh - 48px) * 1.5));
+        max-width: min(calc(100vw - 300px - 200px), calc((100vh - 48px) * 1.5));
       }
     }
 
@@ -1992,6 +2013,13 @@
       flex-direction: column;
     }
 
+    /* guest 維持直向原順序，不做左右對調 */
+    body.guest-mode .form-panel,
+    body.guest-mode .chart-panel,
+    body.guest-mode .app-toolbar {
+      order: 0;
+    }
+
     body.guest-mode .chart-panel {
       width: 100%;
       flex: 1;
@@ -2006,6 +2034,12 @@
       .layout {
         flex-direction: column;
         gap: 12px;
+      }
+
+      .form-panel,
+      .chart-panel,
+      .app-toolbar {
+        order: 0;
       }
 
       .app-toolbar {
@@ -2042,6 +2076,20 @@
 
       .form-panel {
         width: 100%;
+        font-size: 20px;
+      }
+
+      .form-panel h2 {
+        font-size: 22px;
+      }
+
+      .form-panel label,
+      .form-panel input[type="text"],
+      .form-panel input[type="date"],
+      .form-panel input[type="number"],
+      .form-panel select,
+      .form-panel button {
+        font-size: 20px;
       }
 
       .chart-panel {
