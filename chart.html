@@ -43,6 +43,7 @@
       flex-shrink: 0;
       padding: 16px;
       font-size: 20px;
+      order: 3;
     }
 
     .form-panel h2 {
@@ -139,6 +140,7 @@
       align-self: flex-start;
       max-height: calc(100vh - 24px);
       overflow-y: auto;
+      order: 1;
     }
 
     .app-toolbar-account {
@@ -183,6 +185,7 @@
       min-width: 0;
       display: flex;
       flex-direction: column;
+      order: 2;
     }
 
     #chartView {
@@ -1992,6 +1995,13 @@
       flex-direction: column;
     }
 
+    /* guest 維持直向原順序，不做左右對調 */
+    body.guest-mode .form-panel,
+    body.guest-mode .chart-panel,
+    body.guest-mode .app-toolbar {
+      order: 0;
+    }
+
     body.guest-mode .chart-panel {
       width: 100%;
       flex: 1;
@@ -2006,6 +2016,12 @@
       .layout {
         flex-direction: column;
         gap: 12px;
+      }
+
+      .form-panel,
+      .chart-panel,
+      .app-toolbar {
+        order: 0;
       }
 
       .app-toolbar {
