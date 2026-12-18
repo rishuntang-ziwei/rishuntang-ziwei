@@ -932,8 +932,26 @@
     }
 
     @media (min-width: 901px) {
+      .form-panel {
+        width: 268px;
+        font-size: 16px;
+      }
+
+      .form-panel h2 {
+        font-size: 18px;
+      }
+
+      .form-panel label,
+      .form-panel input[type="text"],
+      .form-panel input[type="date"],
+      .form-panel input[type="number"],
+      .form-panel select,
+      .form-panel button {
+        font-size: 16px;
+      }
+
       .chart-outer {
-        max-width: min(1280px, calc(100vw - 392px - 200px), calc((100vh - 48px) * 1.5));
+        max-width: min(calc(100vw - 300px - 200px), calc((100vh - 48px) * 1.5));
       }
     }
 
@@ -2058,6 +2076,20 @@
 
       .form-panel {
         width: 100%;
+        font-size: 20px;
+      }
+
+      .form-panel h2 {
+        font-size: 22px;
+      }
+
+      .form-panel label,
+      .form-panel input[type="text"],
+      .form-panel input[type="date"],
+      .form-panel input[type="number"],
+      .form-panel select,
+      .form-panel button {
+        font-size: 20px;
       }
 
       .chart-panel {
