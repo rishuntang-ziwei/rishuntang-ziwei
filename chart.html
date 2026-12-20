@@ -2064,33 +2064,6 @@
       .palace-stars {
         max-height: calc(100% - 64px);
       }
-
-      .center-chart-title,
-      .vtext.title {
-        font-size: 39px;
-      }
-
-      .center-brand {
-        font-size: 24px;
-      }
-
-      .center-person .center-person-namecol .vtext.name {
-        font-size: 36px;
-      }
-
-      .center-person .center-title-col .center-age {
-        font-size: calc(15px * 1.6);
-      }
-
-      .center-vcol,
-      .center-vcol-lunar,
-      .center-vcol-bazi {
-        font-size: 14px;
-      }
-
-      .center-bazi-grid {
-        font-size: clamp(11px, 0.94vw, 14px);
-      }
     }
 
     .error-box,
@@ -6068,6 +6041,56 @@
       return `<svg class="chart-lines" viewBox="0 0 ${CHART_W} ${CHART_H}" preserveAspectRatio="none">${lineEls.join('')}</svg>`
     }
 
+    function fitCenterPalaceText() {
+      const center = document.querySelector('.cell.center')
+      if (!center) return
+      const selectors = [
+        '.vtext.name',
+        '.center-chart-title',
+        '.center-age',
+        '.center-brand',
+        '.center-birth-line',
+        '.center-bazi-line',
+        '.center-vcol',
+        '.center-bazi-grid',
+        '.center-scope',
+      ]
+      const nodes = selectors.flatMap((sel) => [...center.querySelectorAll(sel)])
+      nodes.forEach((el) => {
+        el.style.fontSize = ''
+        el.style.letterSpacing = ''
+      })
+      if (window.matchMedia('(max-width: 900px), (max-height: 520px) and (max-width: 1100px)').matches) {
+        return
+      }
+
+      const overflowingNodes = () => {
+        const box = center.getBoundingClientRect()
+        return nodes.filter((el) => {
+          const r = el.getBoundingClientRect()
+          if (r.width < 1 || r.height < 1) return false
+          return r.bottom > box.bottom - 2 || r.top < box.top + 1 || r.right > box.right - 2 || r.left < box.left + 1
+        })
+      }
+
+      let guard = 0
+      let hitting = overflowingNodes()
+      while (hitting.length && guard < 28) {
+        guard += 1
+        hitting.forEach((el) => {
+          const cs = getComputedStyle(el)
+          const size = parseFloat(cs.fontSize) || 16
+          const spacing = parseFloat(cs.letterSpacing)
+          if (Number.isFinite(spacing) && spacing > 1) {
+            el.style.letterSpacing = Math.max(1, spacing - 1) + 'px'
+          } else if (size > 12) {
+            el.style.fontSize = Math.max(12, size - 1) + 'px'
+          }
+        })
+        hitting = overflowingNodes()
+      }
+    }
+
     function renderChart(name, a, input) {
       currentInput = input
       currentAstrolabe = a
@@ -6109,6 +6132,7 @@
           ? window.captureChartWhiteboardSnapshot()
           : null
       document.getElementById('chartView').innerHTML = html
+      fitCenterPalaceText()
       if (typeof window.syncChartWhiteboardAfterRender === 'function') {
         window.syncChartWhiteboardAfterRender(wbSnapshot)
       }
@@ -6259,6 +6283,7 @@
       if (currentAstrolabe && currentInput) {
         syncAiInterpretButton(currentInput.name, currentAstrolabe)
       }
+      fitCenterPalaceText()
     })
 
     document.getElementById('chartDbBackBtn')?.addEventListener('click', showChartView)
