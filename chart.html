@@ -932,13 +932,24 @@
     }
 
     @media (min-width: 901px) {
+      .app-toolbar-account .user-bar-name,
+      #userBar button,
+      #userBar a.user-bar-link,
+      .app-toolbar .member-actions button {
+        font-size: 22px;
+      }
+
+      .member-section h3 {
+        font-size: 22px;
+      }
+
       .form-panel {
         width: 268px;
-        font-size: 16px;
+        font-size: 19px;
       }
 
       .form-panel h2 {
-        font-size: 18px;
+        font-size: 21px;
       }
 
       .form-panel label,
@@ -947,7 +958,14 @@
       .form-panel input[type="number"],
       .form-panel select,
       .form-panel button {
-        font-size: 16px;
+        font-size: 19px;
+      }
+
+      .form-panel .calendar-note,
+      .form-panel .membership-note,
+      .form-panel .membership-panel,
+      .form-panel .membership-active p {
+        font-size: 19px;
       }
 
       .chart-outer {
@@ -1969,6 +1987,112 @@
     .center-chart-title,
     .vtext.title { font-size: 36px; letter-spacing: 9px; font-weight: 800; }
 
+    @media (min-width: 901px) {
+      .star-vcol.major .vname {
+        font-size: clamp(30px, 3.75vh, 43px);
+      }
+
+      .star-vcol.g-lg .vname {
+        font-size: 30px;
+      }
+
+      .star-vcol.p-sm .vname,
+      .star-vcol.g-sm .vname {
+        font-size: 20px;
+      }
+
+      .star-vcol .vbright {
+        font-size: 18px;
+      }
+
+      .star-vcol.major .vbright {
+        font-size: clamp(17px, 1.98vh, 24px);
+      }
+
+      .star-vcol.major .mutagen {
+        width: clamp(26px, 2.78vh, 32px);
+        height: clamp(26px, 2.78vh, 32px);
+        line-height: calc(clamp(26px, 2.78vh, 32px) - 2px);
+        font-size: clamp(26px, 2.89vh, 33px);
+      }
+
+      .mutagen {
+        width: 26px;
+        height: 26px;
+        line-height: 24px;
+        font-size: 28px;
+      }
+
+      .mutagen-circle {
+        width: 24px;
+        height: 24px;
+        line-height: 22px;
+        font-size: 25px;
+      }
+
+      .star-vcol.g-lg .mutagen-circle,
+      .star-vcol.g-sm .mutagen-circle,
+      .star-vcol.p-sm .mutagen-circle {
+        width: 19px;
+        height: 19px;
+        line-height: 17px;
+        font-size: 19px;
+      }
+
+      .palace-label {
+        font-size: 26px;
+      }
+
+      .gz-gan,
+      .gz-zhi {
+        font-size: 21px;
+      }
+
+      .daxian,
+      .decadal-slot {
+        font-size: 20px;
+      }
+
+      .shen {
+        font-size: 18px;
+      }
+
+      .palace-bottom {
+        height: 62px;
+      }
+
+      .palace-stars {
+        max-height: calc(100% - 64px);
+      }
+
+      .center-chart-title,
+      .vtext.title {
+        font-size: 39px;
+      }
+
+      .center-brand {
+        font-size: 24px;
+      }
+
+      .center-person .center-person-namecol .vtext.name {
+        font-size: 36px;
+      }
+
+      .center-person .center-title-col .center-age {
+        font-size: calc(15px * 1.6);
+      }
+
+      .center-vcol,
+      .center-vcol-lunar,
+      .center-vcol-bazi {
+        font-size: 14px;
+      }
+
+      .center-bazi-grid {
+        font-size: clamp(11px, 0.94vw, 14px);
+      }
+    }
+
     .error-box,
     .chart-placeholder {
       padding: 20px;
@@ -2062,6 +2186,17 @@
         width: 100%;
         text-align: left;
         margin-bottom: 4px;
+        font-size: 17px;
+      }
+
+      #userBar button,
+      #userBar a.user-bar-link,
+      .app-toolbar .member-actions button {
+        font-size: 17px;
+      }
+
+      .member-section h3 {
+        font-size: 18px;
       }
 
       .member-actions {
@@ -2090,6 +2225,16 @@
       .form-panel select,
       .form-panel button {
         font-size: 20px;
+      }
+
+      .form-panel .calendar-note,
+      .form-panel .membership-note {
+        font-size: 16px;
+      }
+
+      .form-panel .membership-panel,
+      .form-panel .membership-active p {
+        font-size: 17px;
       }
 
       .chart-panel {
